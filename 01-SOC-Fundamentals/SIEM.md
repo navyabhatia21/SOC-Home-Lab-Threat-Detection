@@ -18,14 +18,14 @@ If an attacker attempts to log in to an account repeatedly using incorrect passw
 
 This may indicate a brute-force attack.
 
- 4. Popular SIEM Tools
+ 2. Popular SIEM Tools
 
 - Wazuh
 - Microsoft Sentinel
 - Splunk Enterprise Security
 - IBM QRadar
 
- 5. Importance in SOC
+ 3. Importance in SOC
 
 - Real-time security monitoring.
 - Threat detection.
@@ -33,10 +33,10 @@ This may indicate a brute-force attack.
 - Incident investigation.
 - Security alert management.
 
- 6. Practical Application
+ 4. Practical Application
 
 In my SOC Home Lab, I will use Wazuh as my SIEM platform to monitor Windows security events and investigate suspicious activities.
 
- 7. Interview Answer
+ 5. Interview Answer
 
 SIEM is a security solution that collects, centralises and analyses log data from multiple sources to detect suspicious activities, generate alerts and support incident investigation and response.
