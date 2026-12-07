@@ -83,3 +83,6 @@ No security incident can be confirmed from this event alone.
 ## 8. Evidence
 
 Screenshot: `05-Screenshots/SOC_Event_4624_redacted.png`
+## 9. Screenshot Evidence
+
+![Windows Event ID 4624 Investigation](../05-Screenshots/SOC_Event_4624_redacted.png)
