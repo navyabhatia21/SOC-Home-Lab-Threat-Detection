@@ -1,1 +1,6 @@
+Investigation 1: failed logons and brute-force detection
 
+Environment: Windows 11 laptop (navya21) with the Wazuh agent, reporting to the Wazuh server (Ubuntu VM, 192.168.56.10).
+
+Step 1: Confirm the agent was Active
+* Wazuh dashboard → Agents management → Summary. Status was Active.
