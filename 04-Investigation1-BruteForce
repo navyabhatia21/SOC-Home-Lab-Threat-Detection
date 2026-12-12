@@ -1,6 +1,23 @@
-Investigation 1: failed logons and brute-force detection
+## Environment
 
-Environment: Windows 11 laptop (navya21) with the Wazuh agent, reporting to the Wazuh server (Ubuntu VM, 192.168.56.10).
+- Windows 11 laptop (`navya21`) running the Wazuh agent
+- Wazuh server on an Ubuntu VM (`192.168.56.10`)
+- Agent status: Active
 
-Step 1: Confirm the agent was Active
-* Wazuh dashboard → Agents management → Summary. Status was Active.
+![Wazuh agent shows Active](05-Screenshots/investigation1/01-agent-active.png)
+
+## Test A: same username repeated
+
+I ran this command 5 times in PowerShell. The username does not exist, so no real account was affected.
+
+`net use \\127.0.0.1\IPC$ /user:fakeuser WrongPass123`
+
+Each attempt returned `System error 1326` (the user name or password is incorrect).
+
+![PowerShell: five failed logins](05-Screenshots/investigation1/02-powershell-test-a.png)
+
+In Wazuh Discover, I searched `data.win.system.eventID: 4625` (Windows event for a failed logon) over the last 15 minutes. Wazuh showed **2 events** for the 5 attempts, both for the user `fakeuser`.
+
+![Wazuh shows 2 events](05-Screenshots/investigation1/03-wazuh-test-a-events.png)
+
+**Observation:** 5 attempts produced fewer events than attempts. I have not tested why, so I am not claiming a cause.
