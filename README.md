@@ -1,267 +1,67 @@
-# SOC-Home-Lab-Threat-Detection
-Hands-on SOC Analyst home lab using Wazuh, Sysmon, Windows and Kali Linux.
-# Wazuh SOC Home Lab | SIEM Implementation
+# SOC Home Lab: Threat Detection with Wazuh
 
-## 1. Project Overview
+A hands-on SOC analyst home lab. I built a self-hosted Wazuh SIEM, connected a Windows 11 endpoint to it, generated test activity, and investigated the alerts. Each investigation is documented with the commands I ran, screenshots, the detection rules that fired and the MITRE ATT&CK mapping.
 
-This project focuses on building a practical Security Operations Center (SOC) home lab using Wazuh SIEM.
+## Goal
 
-The objective is to understand how security monitoring works, how endpoints communicate with a SIEM platform, how logs are collected, and how security events can be investigated.
+Practise the daily work of a SOC analyst: collecting logs, reading alerts, understanding why a rule fired, mapping activity to attacker techniques, and writing up findings.
 
-The lab uses Ubuntu as the Wazuh server and Windows 11 as the monitored endpoint.
+## Lab architecture
 
-## 2. Project Objectives
+```
+Windows 11 laptop (host)                   VirtualBox VM: Wazuh-SOCLab
+------------------------                   ---------------------------------------
+Wazuh agent (navya21)   --- port 1514 -->  Ubuntu Server 24.04
+192.168.56.1                               Wazuh manager + indexer + dashboard
+Browser                 --- HTTPS ------>  192.168.56.10 (Host-Only network)
+                                           10.0.2.15 (NAT network, internet access)
+```
 
-- Understand SOC operations and SIEM technology.
-- Deploy and configure Wazuh.
-- Connect a Windows endpoint to the Wazuh Manager.
-- Monitor endpoint activity.
-- Understand Windows Event Logs.
-- Practise security event investigation.
-- Learn basic threat detection and alert analysis.
+## Tools
 
-## 3. Tools and Technologies Used
-
-| Tool | Purpose |
+| Tool | Use |
 |---|---|
-| Wazuh | SIEM and security monitoring platform |
-| Oracle VirtualBox | Virtual machine management |
-| Ubuntu 24.04 LTS | Operating system hosting Wazuh |
-| Windows 11 | Monitored endpoint |
-| PowerShell | Command-line administration and troubleshooting |
-| Google Chrome | Accessing the Wazuh Dashboard |
-
-## 4. Lab Environment Configuration
-
-### Host Machine
-- Operating System: Windows 11 Home Single Language
-- Processor: AMD Ryzen 5 5500U
-- RAM: 16 GB
-- Virtualization Software: VirtualBox 7.2.8
-
-### Ubuntu Virtual Machine
-- Operating System: Ubuntu 24.04 LTS
-- RAM allocated: 8 GB
-- CPUs allocated: 4
-- Virtual disk: Approximately 25 GB
-- VM Name: Wazuh-SOC-Lab-01
-
-### Network Configuration
-
-The lab uses a VirtualBox Host-only network.
-
-| Device | IP Address |
-|---|---|
-| Ubuntu Wazuh Server | 192.168.56.10 |
-| Windows Host | 192.168.56.1 |
-
-Host-only networking allows the Windows host and Ubuntu virtual machine to communicate over a private virtual network.
-
-## 5. Understanding Wazuh Architecture
-
-Wazuh consists of several important components:
-
-### Wazuh Agent
-Installed on the monitored endpoint. It collects configured security information and sends it to the Wazuh Manager.
-
-### Wazuh Manager
-Receives and analyses information from agents. It applies detection rules and generates security alerts.
-
-### Wazuh Indexer
-Stores and indexes security data, making it searchable.
-
-### Wazuh Dashboard
-Provides a graphical interface where security analysts can monitor agents, view alerts, search logs and investigate suspicious activities.
-
-## 6. Implementation Steps
-
-### Step 1: Virtual Machine Creation
-
-Created an Ubuntu 24.04 LTS virtual machine using Oracle VirtualBox.
-
-Configured:
-- 8 GB RAM
-- 4 CPUs
-- Approximately 25 GB virtual disk
-
-### Step 2: Wazuh Dashboard Setup
-
-Deployed the Wazuh environment and accessed its dashboard through Google Chrome.
-
-Dashboard address:
-
-`https://192.168.56.10`
-
-### Step 3: Windows Agent Installation
-
-Selected Windows from the Wazuh Dashboard's Deploy New Agent section.
-
-Configured the Windows endpoint to communicate with the Wazuh Manager.
-
-The Wazuh Agent version installed was 4.14.11.
-
-### Step 4: Starting the Wazuh Service
-
-Opened PowerShell as Administrator and executed:
-
-```powershell
-NET START Wazuh
-```
-
-The Wazuh service started successfully.
-
-### Step 5: Verifying Agent Service
-
-Executed:
-
-```powershell
-Get-Service WazuhSvc
-```
-
-The service status was confirmed as Running.
-
-### Step 6: Network Connectivity Testing
-
-Tested communication with the Wazuh Manager using:
-
-```powershell
-Test-NetConnection 192.168.56.10 -Port 1514
-```
-
-```powershell
-Test-NetConnection 192.168.56.10 -Port 1515
-```
-
-Both commands returned:
-
-`TcpTestSucceeded : True`
-
-### Understanding the Ports
-
-- TCP 1514: Used for Wazuh agent communication.
-- TCP 1515: Used for Wazuh agent enrollment.
-
-### Step 7: Agent Log Analysis
-
-Inspected the Wazuh Agent log file using:
-
-```powershell
-Get-Content "C:\Program Files (x86)\ossec-agent\ossec.log" -Tail 30
-```
-
-Initially, the logs displayed connection errors and warnings.
-
-Later, successful messages appeared, including:
-
-- Connected to the server.
-- Server responded.
-- Agent is now online.
-- Process unlocked.
-
-### Step 8: Agent Registration Verification
-
-Refreshed the Wazuh Dashboard.
-
-The Windows endpoint appeared successfully.
-
-**Final observed agent details:**
-
-| Parameter | Result |
-|---|---|
-| Agent ID | 001 |
-| Agent Name | navya21 |
-| Operating System | Windows 11 Home Single Language |
-| Agent Version | 4.14.11 |
-| Group | default |
-| Status | Active |
-
-## 7. Troubleshooting Performed
-
-During the implementation, the agent initially appeared as Pending.
-
-The following troubleshooting steps were performed:
-
-1. Checked the Windows Wazuh service.
-2. Verified connectivity to TCP port 1514.
-3. Verified connectivity to TCP port 1515.
-4. Inspected Wazuh Agent logs.
-5. Identified connection interruptions.
-6. Observed successful reconnection messages.
-7. Refreshed the dashboard and verified Active status.
-
-This helped develop practical understanding of endpoint connectivity and basic troubleshooting.
-
-## 8. Important Cybersecurity Terminology
-
-| Term | Explanation |
-|---|---|
-| SOC | Security Operations Center |
-| SIEM | Security Information and Event Management |
-| Endpoint | A device connected to a network |
-| Agent | Software that monitors an endpoint |
-| Server | A system providing services to other systems |
-| Log | A recorded system or application activity |
-| Event | An occurrence recorded by a system |
-| Alert | A notification generated by a detection rule |
-| Incident | A security event requiring investigation or response |
-| Threat | A potential source of harm |
-| Vulnerability | A weakness in a system |
-| Exploit | A method of taking advantage of a vulnerability |
-| Authentication | Verification of identity |
-| Authorization | Determining access permissions |
-| IP Address | A numerical network address |
-| TCP | Transmission Control Protocol |
-| Port | A communication endpoint |
-| VM | Virtual Machine |
-| CLI | Command-Line Interface |
-| GUI | Graphical User Interface |
-| FIM | File Integrity Monitoring |
-| MITRE ATT&CK | A framework describing adversary tactics and techniques |
-| False Positive | An alert incorrectly identifying harmless activity as suspicious |
-| Triage | Initial assessment and prioritization of alerts |
-
-## 9. Project Progress
-
-### Completed
-- [x] VirtualBox installation and configuration.
-- [x] Ubuntu 24.04 LTS VM creation.
-- [x] Wazuh Dashboard access.
-- [x] Host-only network configuration.
-- [x] Windows Wazuh Agent installation.
-- [x] Wazuh service startup.
-- [x] Connectivity testing.
-- [x] Agent log inspection.
-- [x] Successful agent registration.
-- [x] Active agent status verification.
-
-### Upcoming Tasks
-- [ ] Verify Windows Security Event Log collection.
-- [ ] Investigate Event ID 4624 (Successful Logon).
-- [ ] Investigate Event ID 4625 (Failed Logon).
-- [ ] Understand Wazuh detection rules.
-- [ ] Analyse security alerts.
-- [ ] Investigate suspicious login activities.
-- [ ] Perform practical incident investigation.
-- [ ] Document investigation findings.
-
-## 10. Learning Outcomes
-
-Through this project, I have gained practical exposure to:
-
-- Virtual machine deployment and configuration.
-- Linux server environments.
-- SIEM architecture and components.
-- Endpoint monitoring.
-- Windows service management.
-- PowerShell commands.
-- TCP connectivity testing.
-- Basic troubleshooting.
-- Security monitoring concepts.
-
-## 11. Future Scope
-
-The project will be expanded by investigating Windows security events, analysing authentication failures, understanding detection rules, and performing practical security investigations using Wazuh.
-
-**Project Status:** In Progress
-
-**Learning Focus:** SOC Analyst | SIEM | Blue Team | Security Monitoring
+| Wazuh 4.14 (all-in-one) | SIEM: manager, indexer, dashboard |
+| Ubuntu Server 24.04 LTS | Wazuh server (VM) |
+| VirtualBox 7.2 | Virtualisation, snapshots |
+| Windows 11 + Wazuh agent | Monitored endpoint |
+| PowerShell | Generating test activity |
+| MITRE ATT&CK | Classifying detections |
+
+## Investigations
+
+| # | Topic | What fired | MITRE ATT&CK | Report |
+|---|---|---|---|---|
+| 1 | Failed logons and brute-force detection | Rule 60122 (level 5), then rule 60204 "Multiple Windows Logon Failures" (level 10) | T1110 Brute Force (Credential Access) | [Investigation 1](04-Investigation1-BruteForce.md) |
+| 2 | File integrity monitoring | Rule 554 added (level 5), 550 modified (level 7), 553 deleted (level 7) | T1565.001, T1070.004, T1485 | [Investigation 2](05-Investigation2-FileIntegrityMonitoring.md) |
+
+## Setup documentation
+
+Setup steps, networking, the commands I used and what each part means are in [03-Lab-Setup](03-Lab-Setup/), including a [command reference](03-Lab-Setup/command-reference.md).
+
+## Progress
+
+- [x] Ubuntu Server VM with NAT and Host-Only networking, static IP
+- [x] Disk extended with LVM, VM snapshots as restore points
+- [x] Wazuh all-in-one installation and dashboard access
+- [x] Windows 11 agent connected and Active
+- [x] Investigation 1: failed logons, brute-force detection
+- [x] Investigation 2: file integrity monitoring
+- [ ] Suspicious process activity on the endpoint
+- [ ] Windows Event Log monitoring
+- [ ] Sysmon on the Windows endpoint (planned)
+- [ ] Kali Linux attacker VM for a real source IP (planned)
+
+## What I practised
+
+- Reading Windows security events (event ID 4625) and the fields inside a Wazuh alert
+- Understanding how low-level rules combine into a higher-severity alert
+- Configuring real-time file integrity monitoring on the Wazuh agent
+- Checking that a SIEM is receiving logs by comparing Windows logs with Wazuh
+- Troubleshooting service failures (a Wazuh manager lock file and an API start-up problem) and documenting what I did not manage to explain
+
+## Notes
+
+- All activity was simulated on my own test machines. No real accounts or systems were attacked.
+- No passwords or credentials are stored in this repository.
+- Limitations and unanswered questions are written in each report.
