@@ -9,9 +9,6 @@
 | **MITRE ATT&CK** | T1087.001 Account Discovery: Local Account (tactic: Discovery) |
 | **Result** | Windows process creation reached Wazuh, but only as a generic level 3 event. A custom rule (100010) now raises a level 8 alert tagged T1087.001. |
 
-> Screenshot paths below assume this report sits in `02-Practical-Investigations/` and the images in `05-Screenshots/Investigation3/`. Change `../05-Screenshots/` if your folders differ.
-
----
 
 ## 1. Objective
 
