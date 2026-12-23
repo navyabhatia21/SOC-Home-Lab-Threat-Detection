@@ -382,3 +382,58 @@ Terminal text editor. Ctrl+O then Enter saves. Ctrl+X exits. Ctrl+End jumps to t
 | `tail -n 12` | Keep the 12 biggest. |
 
 Use: find what fills the disk. Repeat with `/var` instead of `/` to go one level deeper.
+---
+
+## 12. Wazuh commands
+
+### `sudo /var/ossec/bin/agent_control -l`
+| Part | Meaning |
+|---|---|
+| `/var/ossec/bin/agent_control` | Wazuh tool that manages agents. Full path needed because it is not in the normal command path. |
+| `-l` | List all registered agents and their status (`Active`, `Disconnected`). |
+
+### `sudo /var/ossec/bin/wazuh-analysisd -t`
+| Part | Meaning |
+|---|---|
+| `wazuh-analysisd` | The Wazuh program that loads the rules and decides alerts. |
+| `-t` | Test only: load the rules, report errors, exit. Runs nothing. |
+
+Use: always run before restarting the manager after editing a rule. A line containing `ERROR` or `CRITICAL` means do not restart. An `INFO` line only is a pass.
+
+### `sudo tail -n 30 /var/ossec/logs/ossec.log`
+Shows the last 30 lines of Wazuh's main log, which records why a component stalled.
+
+### Custom rule 100010 (in `/var/ossec/etc/rules/local_rules.xml`)
+```xml
+<group name="local,windows,discovery,">
+  <rule id="100010" level="8">
+    <if_sid>67027</if_sid>
+    <field name="win.eventdata.newProcessName" type="pcre2">(?i)\\net1?\.exe$</field>
+    <field name="win.eventdata.commandLine" type="pcre2">(?i)\buser\b</field>
+    <description>Account discovery: net user executed on Windows host</description>
+    <mitre>
+      <id>T1087.001</id>
+    </mitre>
+  </rule>
+</group>
+```
+| Part | Meaning |
+|---|---|
+| `id="100010"` | Custom IDs must be in the range 100000 to 120000. |
+| `level="8"` | Severity. 67027 is level 3, so 8 stands out. A lab choice. |
+| `if_sid` | Only evaluate events already matched by that rule (67027 = "A process was created"). |
+| `field ... type="pcre2"` | Match a field against a regular expression. `(?i)` ignores case. |
+| `\\net1?\.exe$` | `net.exe` or `net1.exe` at the end of the path. |
+| `\buser\b` | The whole word `user` in the command line. |
+| `mitre` / `id` | Tags the alert with a MITRE ATT&CK technique. |
+
+In rules, fields have no `data.` prefix. The dashboard shows `data.win.eventdata.commandLine` for what the rule calls `win.eventdata.commandLine`.
+
+---
+
+## 13. Wazuh dashboard searches (Threat Hunting, Events tab)
+
+| Search | Finds |
+|---|---|
+| `data.win.system.eventID: 4688` | All process-creation events. |
+| `data.win.system.eventID: 4688 and data.win.eventdata.commandLine: *net*` | Events whose command line contains
