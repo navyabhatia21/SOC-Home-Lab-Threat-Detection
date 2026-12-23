@@ -245,3 +245,12 @@ NET START WazuhSvc
 | Dashboard "Invalid username or password" | Mistyped long password. | Copy and paste it, click the eye icon to verify. |
 | Browser "connection is not private" | Self-signed certificate. | Expected in a lab; proceed after confirming the IP. |
 | Kernel `rcu`/`soft lockup` messages | VM briefly stalled (host sleep, snapshot, heavy load). | Keep laptop plugged in and awake. |
+| PowerShell window closes when `net user` runs | 360 Total Security (Hacker Defense) flags `net.exe` as a false positive. | Click Allow once on its pop-up. Do not tick "Do not remind me again" and do not turn the product off. |
+| `sudo is disabled on this machine` | A Linux command was typed in Windows PowerShell. | Check the prompt: `soc@soc:~$` is the VM, `PS C:\...>` is Windows. Reconnect with `ssh soc@192.168.56.10`. |
+| `ls: cannot access '/var/ossec/...': Permission denied` | Wazuh folders are protected. | Put `sudo` in front. |
+| `wazuh-manager.service: start operation timed out` | A stale lock folder `/var/ossec/var/start-script-lock` left from an earlier run blocks the start. | Confirm no Wazuh programs run (`ps`), read the `pid` file inside and check that process is gone, remove the folder with `sudo rm -r`, then `sudo systemctl start wazuh-manager`. Root cause of the leftover lock is not known. |
+| `rmdir: failed to remove ... Directory not empty` | The lock folder holds a `pid` file. | Look inside with `sudo ls -la` first, then use `rm -r` only after checking. |
+| Pasted command name looks cut off (e.g. file ends in `.bak-`) | The end of the line was lost in the paste. | Check with `ls -l` and rename with `mv`. |
+| Each Wazuh alert appears twice in the dashboard | Not determined. The `firedtimes` counter and the Windows record number suggest one detection stored twice. | Count with `rule.firedtimes`. |
+| Images do not show in a GitHub Markdown file | A folder was uploaded inside the target folder (`Investigation3/Investigation3`), or the relative path is wrong. | Open the folder on GitHub to see the real path, then match the link to it. Paths are case-sensitive. |
+| Event Viewer shows only SYSTEM events | The selected row is background activity. | Look for rows where Account Name is your user, or use Find for the program name. |
