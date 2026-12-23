@@ -1,7 +1,7 @@
 # Lab Setup
 
 Setup notes for the Wazuh SOC home lab: Ubuntu server, networking, Wazuh installation and the Windows agent.
-# Command Reference: Wazuh SOC Home Lab (Phases 1-5)
+# Command Reference: Wazuh SOC Home Lab (Phases 1-6)
 
 Every command used so far, with the meaning of each part and why it was needed.
 Place this file at `docs/command-reference.md` in the repository.
@@ -29,7 +29,16 @@ Place this file at `docs/command-reference.md` in the repository.
 | **Self-signed certificate** | A certificate the server made for itself, not issued by a public authority. | Why the browser shows "Your connection is not private". |
 | **NTP** | Network Time Protocol. Keeps the clock accurate. | Logs from different machines must share the same time to correlate events. |
 | **UTC** | Coordinated Universal Time. | SOC teams normally store and compare logs in UTC. |
-
+Term	Meaning	Why it matters in this lab
+Event ID 4688	Windows Security event "A new process has been created".	The data source for Investigation 3.
+Audit policy	Windows setting that decides which actions are written to the Security log.	4688 is off until it is enabled.
+Parent process	The program that started another program.	Lets you build a chain such as powershell.exe, then net.exe, then net1.exe.
+Process ID (PID)	A number Windows gives each running process. Shown in hex (0x1120).	Matching a child's parent ID to a parent's own ID links events together.
+MITRE ATT&CK	A public catalogue of attacker tactics and techniques, each with an ID.	T1087.001 = Account Discovery: Local Account.
+Detection gap	Activity that is logged but does not raise an alert.	Investigation 3 found one and fixed it with a custom rule.
+False positive	A harmless action that a tool flags as malicious.	360 Total Security blocked net user.
+DQL	Dashboard Query Language, the search syntax in the Wazuh dashboard.	Used to search events, e.g. rule.id: 100010.
+Rule level	Severity from 0 to 15 that Wazuh gives each rule.	Rule 67027 is level 3 (routine), custom rule 100010 is level 8.
 ---
 
 ## 2. Networking and connectivity
