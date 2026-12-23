@@ -9,6 +9,7 @@
 | **MITRE ATT&CK** | T1087.001 Account Discovery: Local Account (tactic: Discovery) |
 | **Result** | Windows process creation reached Wazuh, but only as a generic level 3 event. A custom rule (100010) now raises a level 8 alert tagged T1087.001. |
 
+---
 
 ## 1. Objective
 
@@ -38,9 +39,9 @@ reg add "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit" /
 - `auditpol` changed from **No Auditing** to **Success**.
 - The registry value `ProcessCreationIncludeCmdLine_Enabled` is `0x1`. Without it, 4688 shows which program ran but not how it was run.
 
-![Audit policy before](../05-Screenshots/Investigation3/01-auditpol-before.png)
-![Audit policy after](../05-Screenshots/Investigation3/02-auditpol-after.png)
-![Command-line logging enabled](../05-Screenshots/Investigation3/03-cmdline-logging-enabled.png)
+![Audit policy before](05-Screenshots/Investigation3/01-auditpol-before.png)
+![Audit policy after](05-Screenshots/Investigation3/02-auditpol-after.png)
+![Command-line logging enabled](05-Screenshots/Investigation3/03-cmdline-logging-enabled.png)
 
 ## 4. Test activity
 
@@ -56,7 +57,7 @@ All three only read information.
 
 **Host security tool reaction.** 360 Total Security (Hacker Defense) flagged `net.exe` as "login password has been changed" and closed the PowerShell window twice. This was a false positive, since `net user` with no arguments only lists accounts. After allowing it once, the command completed. No screenshot of the pop-up was captured. This is a useful example of an endpoint tool and a SIEM reacting to the same behaviour.
 
-![Test commands](../05-Screenshots/Investigation3/04-test-commands-output.png)
+![Test commands](05-Screenshots/Investigation3/04-test-commands-output.png)
 
 ## 5. Evidence in Windows Event Viewer
 
@@ -73,8 +74,8 @@ The process IDs link the events into one chain:
 
 `net.exe` launches `net1.exe` behind the scenes, so one `net user` creates two process events. Both ran as `NAVYA21\nbnav` with Token Elevation Type Full and High Mandatory Level (Administrator PowerShell).
 
-![net1.exe event](../05-Screenshots/Investigation3/06-eventviewer-4688-net1.png)
-![net.exe event with PowerShell parent](../05-Screenshots/Investigation3/07-eventviewer-4688-net-parent.png)
+![net1.exe event](05-Screenshots/Investigation3/06-eventviewer-4688-net1.png)
+![net.exe event with PowerShell parent](05-Screenshots/Investigation3/07-eventviewer-4688-net-parent.png)
 
 ## 6. Evidence in Wazuh (before the custom rule)
 
@@ -83,8 +84,8 @@ Searching `data.win.system.eventID: 4688` in Threat Hunting returned events for 
 - For 11:30 to 12:00 there were **203** 4688 events, all level 3.
 - The MITRE ATT&CK panel showed **No results found**.
 
-![4688 events in the time window](../05-Screenshots/Investigation3/08-wazuh-4688-window.png)
-![net events search](../05-Screenshots/Investigation3/10-wazuh-net-events.png)
+![4688 events in the time window](05-Screenshots/Investigation3/08-wazuh-4688-window.png)
+![net events search](05-Screenshots/Investigation3/10-wazuh-net-events.png)
 
 The `net.exe` event matched Event Viewer field for field:
 
@@ -101,15 +102,15 @@ Wazuh's `processId` is the **parent's** ID, not the new process's. Wazuh also ti
 
 **How Wazuh classified it:** rule **67027**, level **3**, "A process was created.", groups `windows, WEF`, decoder `windows_eventchannel`, **no MITRE tag**. The rule had fired 58 times by then, so it is background noise that no analyst would investigate.
 
-![Event data fields](../05-Screenshots/Investigation3/11a-wazuh-4688-net-eventdata.png)
-![Rule 67027 fields](../05-Screenshots/Investigation3/11b-wazuh-4688-net-rule.png)
+![Event data fields](05-Screenshots/Investigation3/11a-wazuh-4688-net-eventdata.png)
+![Rule 67027 fields](05-Screenshots/Investigation3/11b-wazuh-4688-net-rule.png)
 
 ### Matching a name is not enough: checking the parent process
 
 Searching for `whoami` returned 3 hits and `hostname` returned 2, more than I ran in my test.
 
-![hostname hits](../05-Screenshots/Investigation3/12-wazuh-hostname-hits.png)
-![whoami hits](../05-Screenshots/Investigation3/13-wazuh-whoami-hits.png)
+![hostname hits](05-Screenshots/Investigation3/12-wazuh-hostname-hits.png)
+![whoami hits](05-Screenshots/Investigation3/13-wazuh-whoami-hits.png)
 
 I opened the three `whoami` events. All had the same user (`nbnav`), the same logon ID (`0x3aff28b3`) and `powershell.exe` as parent, but three different parent process IDs (`0x5c1c`, `0x4bf0`, `0x804`), meaning three different PowerShell windows. The first matches the PowerShell session that launched `net.exe`.
 
@@ -117,9 +118,9 @@ My best explanation is that the other two are my earlier attempts, when 360 Tota
 
 **Lesson:** a process name or keyword match gives candidates. An analyst decides which are relevant using the parent process, the user and the logon ID.
 
-![whoami event 1](../05-Screenshots/Investigation3/14a-wazuh-whoami-event1.png)
-![whoami event 2](../05-Screenshots/Investigation3/14b-wazuh-whoami-event2.png)
-![whoami event 3](../05-Screenshots/Investigation3/14c-wazuh-whoami-event3.png)
+![whoami event 1](05-Screenshots/Investigation3/14a-wazuh-whoami-event1.png)
+![whoami event 2](05-Screenshots/Investigation3/14b-wazuh-whoami-event2.png)
+![whoami event 3](05-Screenshots/Investigation3/14c-wazuh-whoami-event3.png)
 
 ## 7. Finding: a detection gap
 
@@ -133,8 +134,8 @@ The data is collected, parsed and searchable, but Wazuh does not flag `net user`
 sudo cp /var/ossec/etc/rules/local_rules.xml /var/ossec/etc/rules/local_rules.xml.bak-20261222
 ```
 
-![Snapshot list](../05-Screenshots/Investigation3/15-snapshot-list.png)
-![Rules file backup](../05-Screenshots/Investigation3/16-local-rules-backup.png)
+![Snapshot list](05-Screenshots/Investigation3/15-snapshot-list.png)
+![Rules file backup](05-Screenshots/Investigation3/16-local-rules-backup.png)
 
 **The rule**, added to `/var/ossec/etc/rules/local_rules.xml`:
 
@@ -163,13 +164,13 @@ sudo cp /var/ossec/etc/rules/local_rules.xml /var/ossec/etc/rules/local_rules.xm
 
 **Validation:** `sudo /var/ossec/bin/wazuh-analysisd -t` (test only) printed only an `INFO` line and no errors. I then restarted the manager with `sudo systemctl restart wazuh-manager` and it came up `active`.
 
-![Rule and syntax test](../05-Screenshots/Investigation3/16b-local-rules-new-rule-and-syntax-test.png)
+![Rule and syntax test](05-Screenshots/Investigation3/16b-local-rules-new-rule-and-syntax-test.png)
 
 ## 9. Verification
 
 On 22 Dec 2026 at 15:56 (IST) I ran `net user` once in Administrator PowerShell.
 
-![net user re-test](../05-Screenshots/Investigation3/17-net-user-retest.png)
+![net user re-test](05-Screenshots/Investigation3/17-net-user-retest.png)
 
 Searching `rule.id: 100010` returned **4 rows, all level 8**, in two pairs: two at 15:56:00.280 (`net.exe`) and two at 15:56:10.912 (`net1.exe`). The alert contents:
 
@@ -186,17 +187,17 @@ Searching `rule.id: 100010` returned **4 rows, all level 8**, in two pairs: two 
 
 The same activity that was level 3 with no MITRE tag in Section 6 now alerts at level 8 with a technique attached.
 
-![Rule 100010 alerts](../05-Screenshots/Investigation3/18-wazuh-rule-100010-alerts.png)
-![Alert event data](../05-Screenshots/Investigation3/19a-wazuh-rule-100010-eventdata.png)
-![Alert MITRE fields](../05-Screenshots/Investigation3/19b-wazuh-rule-100010-mitre.png)
+![Rule 100010 alerts](05-Screenshots/Investigation3/18-wazuh-rule-100010-alerts.png)
+![Alert event data](05-Screenshots/Investigation3/19a-wazuh-rule-100010-eventdata.png)
+![Alert MITRE fields](05-Screenshots/Investigation3/19b-wazuh-rule-100010-mitre.png)
 
 ### Observations
 
 - **Four rows for one command.** I expected two alerts (one for `net.exe`, one for `net1.exe`). The `net1` search returned two rows at 15:56:10.912 with the **same Windows record number (1633104)**, and `rule.firedtimes` read 1 on a `net.exe` alert and 2 on a `net1.exe` alert. This suggests the rule fired **twice** and each alert was stored **twice**. I did not compare the alert `id` of the second `net1.exe` row, so this is an inference. The cause of the duplication was not determined.
 - **10-second gap** between `net.exe` (15:56:00) and `net1.exe` (15:56:10). On 20 Dec the gap was about 24 seconds, with the 360 Total Security pop-up appearing between the two. It is possible the host security tool delays `net1.exe`, but I did not test this.
 
-![net1 alerts](../05-Screenshots/Investigation3/20-wazuh-net1-alerts.png)
-![firedtimes panel](../05-Screenshots/Investigation3/21-wazuh-rule-100010-firedtimes.png)
+![net1 alerts](05-Screenshots/Investigation3/20-wazuh-net1-alerts.png)
+![firedtimes panel](05-Screenshots/Investigation3/21-wazuh-rule-100010-firedtimes.png)
 
 ## 10. Conclusion
 
