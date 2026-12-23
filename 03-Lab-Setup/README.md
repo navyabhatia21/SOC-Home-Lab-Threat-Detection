@@ -254,3 +254,131 @@ NET START WazuhSvc
 | Each Wazuh alert appears twice in the dashboard | Not determined. The `firedtimes` counter and the Windows record number suggest one detection stored twice. | Count with `rule.firedtimes`. |
 | Images do not show in a GitHub Markdown file | A folder was uploaded inside the target folder (`Investigation3/Investigation3`), or the relative path is wrong. | Open the folder on GitHub to see the real path, then match the link to it. Paths are case-sensitive. |
 | Event Viewer shows only SYSTEM events | The selected row is background activity. | Look for rows where Account Name is your user, or use Find for the program name. |
+## 10. Windows auditing (PowerShell as Administrator)
+
+### `PS> auditpol /get /subcategory:"Process Creation"`
+| Part | Meaning |
+|---|---|
+| `auditpol` | Built-in Windows tool for the audit policy. |
+| `/get` | Only read the current setting. Changes nothing. |
+| `/subcategory:"Process Creation"` | The one audit setting being asked about. Quotes are needed because of the space. |
+
+Result: `No Auditing` means Windows is not writing 4688 events.
+
+### `PS> auditpol /set /subcategory:"Process Creation" /success:enable`
+| Part | Meaning |
+|---|---|
+| `/set` | Change a setting. |
+| `/success:enable` | Log an event whenever a process starts successfully. |
+
+Undo with `/success:disable`. Verify by running the `/get` command again; it should say `Success`.
+
+### `PS> reg query "HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Policies\System\Audit" /v ProcessCreationIncludeCmdLine_Enabled`
+| Part | Meaning |
+|---|---|
+| `reg` | Built-in tool for the Windows registry, the database of Windows settings. |
+| `query` | Read a value only. |
+| `HKLM` | HKEY_LOCAL_MACHINE: settings for the whole computer. |
+| `/v ProcessCreationIncludeCmdLine_Enabled` | The single value to look at. |
+
+"Unable to find the specified registry key or value" means the setting has never been turned on.
+
+### `PS> reg add "HKLM\...\System\Audit" /v ProcessCreationIncludeCmdLine_Enabled /t REG_DWORD /d 1 /f`
+| Part | Meaning |
+|---|---|
+| `add` | Create or change a registry value. This one changes something. |
+| `/t REG_DWORD` | Value type: a plain number. |
+| `/d 1` | Data: 1 = on. Use 0 to undo. |
+| `/f` | Force: do not ask for confirmation. |
+
+Why it was needed: without this, 4688 shows which program ran but not its command line, so `net user` and `net user hacker /add` look the same.
+
+### Event Viewer (not a command)
+Windows key, type `Event Viewer`, then Windows Logs, Security, Filter Current Log, type `4688`. Fields to read: Account Name (who), New Process Name (what), Process Command Line (how), Creator Process Name (parent).
+
+---
+
+## 11. Linux commands for checking and recovering services
+
+### `for s in wazuh-manager wazuh-indexer wazuh-dashboard; do echo "$s: $(systemctl is-active $s)"; done`
+| Part | Meaning |
+|---|---|
+| `for s in ...; do ...; done` | Repeat the commands inside for each name in the list; `s` stands for the current name. |
+| `echo "..."` | Print text. |
+| `$(systemctl is-active $s)` | Run the check and insert its one-word answer. |
+| `systemctl is-active` | Prints `active`, `failed` or `inactive`. |
+
+Use: one-line health check of all three Wazuh parts. Without the loop, the three words are unlabelled.
+
+### `sudo systemctl start|restart|status wazuh-manager`
+| Part | Meaning |
+|---|---|
+| `systemctl` | Tool that controls services. |
+| `start` | Start a stopped service. |
+| `restart` | Stop and start again. Needed after changing a rule file. |
+| `status` | Show whether it is running and recent log lines. |
+
+### `sudo journalctl -u wazuh-manager -b --no-pager | tail -n 25`
+| Part | Meaning |
+|---|---|
+| `journalctl` | Reads the system journal that systemd keeps. |
+| `-u wazuh-manager` | Only entries for that service. |
+| `-b` | Only since the current boot. |
+| `--no-pager` | Print everything at once, no scrolling view. |
+| `\|` | Pipe (Shift + backslash): send output to the next command. |
+| `tail -n 25` | Keep the last 25 lines. |
+
+Use: shows why a service failed. "start operation timed out" means systemd gave up waiting for it to start.
+
+### `uptime -s`
+Prints the exact time the system booted (VM clock, UTC). Used to place log lines on a timeline.
+
+### `ps -eo pid,etime,cmd | grep -E "[w]azuh-(analysisd|remoted|modulesd|db|execd|authd)"`
+| Part | Meaning |
+|---|---|
+| `ps -eo pid,etime,cmd` | List every process with its ID, running time and command. |
+| `grep -E "..."` | Keep only lines matching any of the names (extended pattern). |
+| `[w]azuh` | The brackets stop grep from matching its own line. |
+
+Prints nothing when no manager programs are running.
+
+### `ps -p 874`
+Asks whether a process with that ID is running. Only a header line means it is not.
+
+### `sudo ls -ld /var/ossec/var/start-script-lock` and `sudo ls -la <folder>`
+| Part | Meaning |
+|---|---|
+| `ls` | List files. |
+| `-l` | Long format with permissions, owner, size and date. |
+| `-d` | Show the folder itself, not its contents. |
+| `-a` | Include hidden files. |
+| `sudo` | Needed for Wazuh's protected folders; without it you get "Permission denied". |
+
+### `sudo cat <file>`
+Prints a file to the screen and changes nothing. Used on the lock file's `pid` and on `local_rules.xml`.
+
+### `sudo rmdir <folder>` and `sudo rm -r <folder>`
+| Command | Meaning |
+|---|---|
+| `rmdir` | Remove an empty folder only. It refuses if anything is inside, which makes it the safe first try. |
+| `rm -r` | Remove a folder and everything in it. `-r` = recursive. There is no undo and no confirmation, so check the path and the contents first. |
+
+### `sudo cp <source> <copy>` and `sudo mv <old> <new>`
+`cp` copies a file (original first, copy second). `mv` moves or renames. Used for backups such as `local_rules.xml.bak-20261222`. Wazuh only loads `.xml` files, so the backup is not read as rules.
+
+### `sudo nano <file>`
+Terminal text editor. Ctrl+O then Enter saves. Ctrl+X exits. Ctrl+End jumps to the end of the file. The mouse does not work in nano. A `*` in the title bar means unsaved changes.
+
+### `sudo du -xh / --max-depth=1 2>/dev/null | sort -h | tail -n 12`
+| Part | Meaning |
+|---|---|
+| `du` | Disk usage: adds up folder sizes. |
+| `-x` | Stay on one filesystem; skips virtual folders such as /proc. |
+| `-h` | Human-readable sizes. |
+| `/` | Where to start counting. |
+| `--max-depth=1` | Only the folders directly under `/`. |
+| `2>/dev/null` | Throw away error messages. |
+| `sort -h` | Sort by size, smallest to largest. |
+| `tail -n 12` | Keep the 12 biggest. |
+
+Use: find what fills the disk. Repeat with `/var` instead of `/` to go one level deeper.
