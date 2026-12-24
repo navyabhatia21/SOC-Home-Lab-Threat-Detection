@@ -4,11 +4,11 @@ A hands-on SOC analyst home lab. I built a self-hosted Wazuh SIEM, connected a W
 
 ## Goal
 
-Practise the daily work of a SOC analyst: collecting logs, reading alerts, understanding why a rule fired, mapping activity to attacker techniques, and writing up findings.
+Practise the daily work of a SOC analyst: collecting logs, reading alerts, understanding why a rule fired, mapping activity to attacker techniques, closing detection gaps with custom rules, and writing up findings.
 
 ## Lab architecture
 
-```
+```text
 Windows 11 laptop (host)                   VirtualBox VM: Wazuh-SOCLab
 ------------------------                   ---------------------------------------
 Wazuh agent (navya21)   --- port 1514 -->  Ubuntu Server 24.04
@@ -26,6 +26,7 @@ Browser                 --- HTTPS ------>  192.168.56.10 (Host-Only network)
 | VirtualBox 7.2 | Virtualisation, snapshots |
 | Windows 11 + Wazuh agent | Monitored endpoint |
 | PowerShell | Generating test activity |
+| Windows Event Viewer | Checking events at the source |
 | MITRE ATT&CK | Classifying detections |
 
 ## Investigations
@@ -34,10 +35,15 @@ Browser                 --- HTTPS ------>  192.168.56.10 (Host-Only network)
 |---|---|---|---|---|
 | 1 | Failed logons and brute-force detection | Rule 60122 (level 5), then rule 60204 "Multiple Windows Logon Failures" (level 10) | T1110 Brute Force (Credential Access) | [Investigation 1](04-Investigation1-BruteForce.md) |
 | 2 | File integrity monitoring | Rule 554 added (level 5), 550 modified (level 7), 553 deleted (level 7) | T1565.001, T1070.004, T1485 | [Investigation 2](05-Investigation2-FileIntegrityMonitoring.md) |
+| 3 | Suspicious process activity (`net user`) | Rule 67027 (level 3, no MITRE tag) found as a detection gap, then custom rule 100010 (level 8) | T1087.001 Account Discovery: Local Account (Discovery) | [Investigation 3](06-Investigation3-SuspiciousProcess.md) |
+
+### Highlight: closing a detection gap (Investigation 3)
+
+Windows process creation (Event ID 4688) reached Wazuh, but `net user` was treated as routine activity: level 3, no MITRE mapping. I wrote a custom rule (`100010`), checked its syntax with `wazuh-analysisd -t`, and re-ran the command. The same activity now raises a level 8 alert tagged T1087.001.
 
 ## Setup documentation
 
-Setup steps, networking, the commands I used and what each part means are in [03-Lab-Setup](03-Lab-Setup/), including a [command reference](03-Lab-Setup/command-reference.md).
+Setup steps, networking, the commands I used and what each part means are in [03-Lab-Setup](03-Lab-Setup), including a [command reference](03-Lab-Setup/README.md).
 
 ## Progress
 
@@ -47,21 +53,28 @@ Setup steps, networking, the commands I used and what each part means are in [03
 - [x] Windows 11 agent connected and Active
 - [x] Investigation 1: failed logons, brute-force detection
 - [x] Investigation 2: file integrity monitoring
-- [ ] Suspicious process activity on the endpoint
-- [ ] Windows Event Log monitoring
+- [x] Investigation 3: suspicious process activity and a custom detection rule
+- [x] Windows Security event log monitoring (4625 logons, 4688 process creation)
 - [ ] Sysmon on the Windows endpoint (planned)
 - [ ] Kali Linux attacker VM for a real source IP (planned)
 
 ## What I practised
 
-- Reading Windows security events (event ID 4625) and the fields inside a Wazuh alert
+- Reading Windows security events (4625 failed logons, 4688 process creation) and the fields inside a Wazuh alert
 - Understanding how low-level rules combine into a higher-severity alert
 - Configuring real-time file integrity monitoring on the Wazuh agent
-- Checking that a SIEM is receiving logs by comparing Windows logs with Wazuh
-- Troubleshooting service failures (a Wazuh manager lock file and an API start-up problem) and documenting what I did not manage to explain
+- Enabling Windows process auditing and command-line logging, then checking that Wazuh matches Event Viewer field by field
+- Following a process chain using parent process IDs and logon IDs (powershell.exe, net.exe, net1.exe)
+- Writing and testing a custom Wazuh rule with a MITRE mapping, with a backup and a snapshot first
+- Searching events in the dashboard with DQL and telling my own test activity apart from other matches
+- Troubleshooting service failures with systemd and journal logs, and documenting what I did not manage to explain
 
-## Notes
+## Known issues
 
-- All activity was simulated on my own test machines. No real accounts or systems were attacked.
-- No passwords or credentials are stored in this repository.
-- Limitations and unanswered questions are written in each report.
+| Issue | What I found | Status |
+|---|---|---|
+| Wazuh manager sometimes fails to start (`start operation timed out`) | systemd waits 45 seconds, and a normal start takes about 39 seconds, so there is little margin. The indexer takes about 2 minutes to become ready and the manager does not wait for it. A stale lock folder (`/var/ossec/var/start-script-lock`) also blocked a start once, and removing it fixed it. | Raised the limit to 5 minutes with a systemd override. Under test, not yet confirmed as the cause. |
+| Fewer 4625 events in Windows than logon attempts when the same username was repeated | Not tested | Open |
+| Each custom-rule alert appears twice in the dashboard | `rule.firedtimes` and the Windows record number suggest one detection stored twice | Cause not determined |
+| About 6 GB of disk used by one file in `/var/ossec/queue/vd_updater/tmp` | Wazuh's vulnerability feed, rewritten after each boot. It is not a leak. | Understood, no action needed |
+| 360 Total Security blocks or closes PowerShell on `net.exe` | False positive from the endpoint tool | Allowed
