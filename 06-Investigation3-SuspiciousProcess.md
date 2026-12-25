@@ -199,28 +199,90 @@ The same activity that was level 3 with no MITRE tag in Section 6 now alerts at 
 ![net1 alerts](05-Screenshots/Investigation3/Investigation3/20-wazuh-net1-alerts.png)
 ![firedtimes panel](05-Screenshots/Investigation3/Investigation3/21-wazuh-rule-100010-firedtimes.png)
 
-## 10. Conclusion
+## 10. False positive: the Wazuh agent's own scan triggered the rule
+
+On 24 Dec 2026, about 2 minutes after I started the VM, 360 Total Security showed a pop-up for `C:\Windows\SysWOW64\net1.exe`, started by `C:\Windows\SysWOW64\net.exe`. I had not typed any command. Checking Wazuh showed the same moment had also triggered my new rule.
+
+### What the event showed
+
+Searching `data.win.system.eventID: 4688 and (data.win.eventdata.newProcessName: *net.exe or data.win.eventdata.newProcessName: *net1.exe)` for 11:00 to 12:00 that day found a `net user` event that looked like my test but differed in every field that matters:
+
+| Field | My test (22 Dec) | The unexpected event (24 Dec) |
+|---|---|---|
+| Program | `C:\Windows\System32\net.exe` | `C:\Windows\SysWOW64\net.exe` (32-bit) |
+| Parent process | `powershell.exe` | `C:\Program Files (x86)\ossec-agent\wazuh-agent.exe` |
+| Account | `nbnav` (my user) | `NAVYA21$` (the computer's SYSTEM account, logon ID `0x3e7`) |
+| Token | Full, elevated | Default (type 1) |
+| Windows time | 15:56 | 11:08:43 IST |
+
+Rule 100010 fired on it at level 8 with T1087.001. The command was the same, but the context was different. This is a **false positive**, and it was caused by the SIEM's own agent.
+
+I also noticed a delay: Windows logged the event at 11:08:43 IST but Wazuh timestamped it at 11:12:30, about 3 minutes 47 seconds later, where my earlier tests showed about 2 seconds. I did not investigate this. My guess is that events were queued while the manager and indexer were still starting after boot.
+
+### How much is the agent doing?
+
+Searching the last 7 days for process creations whose parent is `wazuh-agent.exe` (`data.win.eventdata.parentProcessName: *wazuh-agent.exe`) returned **520** events, in bursts on the days I started the VM (about 20, 21, 22 and 24 Dec). About **26** of them were `net user`. The other **494** were different commands, such as:
+
+- `auditpol.exe /get /subcategory:"..."` run many times in under a second, one subcategory at a time (System Integrity, Security System Extension, Other System Events, IPsec Driver and others)
+- `powershell secedit /export /cfg $env:TEMP\secpol.cfg; Get-Content ... | Select-String "MinimumPasswordAge"; Remove-Item ...`
+
+All of these only read settings, all run as SYSTEM, and all are started by `wazuh-agent.exe`.
+
+![Agent net user events: 26 hits, the 8 newest raised rule 100010](05-Screenshots/Investigation3/Investigation3/22-wazuh-agent-net-user-hits.png)
+![Agent-started auditpol commands](05-Screenshots/Investigation3/Investigation3/23a-wazuh-agent-auditpol.png)
+![auditpol event details](05-Screenshots/Investigation3/Investigation3/23b-wazuh-agent-auditpol-detail.png)
+![secedit command from the agent](05-Screenshots/Investigation3/Investigation3/23c-wazuh-agent-secedit.png)
+![Event record details](05-Screenshots/Investigation3/Investigation3/23d-wazuh-agent-event-record.png)
+
+### Cause: Security Configuration Assessment (SCA)
+
+The commands matched the checks in Wazuh's **Configuration Assessment** module. For agent `navya21`, the dashboard shows the policy **CIS Microsoft Windows 11 Enterprise Benchmark v3.0.0** with 482 checks (125 passed, 347 failed, 10 not applicable, score 26%), and a scan that ended on 24 Dec at 11:10:57. Each check lists the command it runs, and the ones I saw use the same `secedit /export` pattern as the events above. A search for `rule.groups: sca` found 48 events in 7 days, including rows at 11:09 to 11:11 on 24 Dec, the same minutes as the burst.
+
+I did not open each check to find the one that runs `net user`, so I cannot say which it is, only that the pattern fits. I also did not check how often the scan is scheduled.
+
+![SCA dashboard](05-Screenshots/Investigation3/Investigation3/24-sca-dashboard.png)
+![SCA events](05-Screenshots/Investigation3/Investigation3/25-sca-events.png)
+
+A low score of 26% is normal for an unhardened laptop and is not a sign of compromise. It could be a future project.
+
+### What this shows
+
+- The same command can be harmless or malicious. The **parent process**, the **account** and the **timing** separate them.
+- A detection rule that only looks at the command line will alert on legitimate tools, including the SIEM's own agent. This is why alert tuning matters.
+
+### Planned fix (not done yet)
+
+The simplest fix is an exception rule that silences the alert when the parent is `wazuh-agent.exe` and the account is SYSTEM. One detail: `net.exe` starts `net1.exe`, so the second event has `net.exe` as its parent, not the agent. A rule that only checks for the agent as parent would silence the `net.exe` alert and still alert on `net1.exe`. The exception therefore has to cover both steps. It should also be narrow (exact path, SYSTEM account), because a broad exception could hide a real attacker using the agent.
+
+I will test the fix the same way as rule 100010: back up the file, check the syntax with `wazuh-analysisd -t`, restart the manager, and re-run the checks.
+
+## 11. Conclusion
 
 - Windows process creation (4688) with command line reaches Wazuh and matches Event Viewer exactly.
 - By default Wazuh treats `net user` as routine (rule 67027, level 3, no MITRE).
 - A custom rule raises it to level 8 and tags T1087.001, so the activity now appears in the MITRE view.
 - Parent process IDs and logon IDs let me tie separate events into one attack-style chain and separate my test runs from each other.
+- The new rule also alerted on the Wazuh agent's own Security Configuration Assessment scan, which is a false positive that needs tuning (Section 10).
 
-## 11. Limitations and future improvements
+## 12. Limitations and future improvements
 
 - **Too broad:** the rule also matches `net user hacker /add`, which is account creation (a different technique, T1136.001). A better rule would separate listing from creating accounts.
 - **Easy to bypass:** it only watches `net.exe` and `net1.exe`. Equivalent commands such as `Get-LocalUser` in PowerShell are not covered.
-- **No allow-list:** a real environment would exclude known admin tools to cut false positives.
+- **No allow-list yet:** rule 100010 alerts on the Wazuh agent's own scan (Section 10). A narrow exception for `wazuh-agent.exe` running as SYSTEM is planned, and it must cover both `net.exe` and `net1.exe`.
 - **Level 8 is arbitrary**, chosen for this lab.
 - **Duplicate alerts** in the dashboard need a root cause. Counting `rule.firedtimes` is more reliable than counting rows.
 - **Sysmon** is planned. It records process creation in more detail (hashes, parent command line) than 4688.
 
-## 12. Lab notes (reliability)
+## 13. Lab notes (reliability)
 
 - The Wazuh manager failed to start twice during this investigation (`Result: timeout`). On 22 Dec the cause was a leftover lock folder, `/var/ossec/var/start-script-lock`, holding a `pid` file (`874`) for a process that was no longer running. After confirming no Wazuh daemons were running, removing the folder let the manager start. Why the lock is left behind is still unknown.
 - The first Dec 22 failure showed the journal stopping after `modulesd` loaded its modules, then systemd logging "start operation timed out" after about 47 seconds.
+- **Start timeout.** The service file sets `TimeoutSec=45`. On 24 Dec a good start took 39 seconds (systemd began at 05:36:36 and reported started at 05:37:15), so there was only about 6 seconds of margin. The indexer, which the manager does not wait for (`After=` does not list `wazuh-indexer.service`), took about 2 minutes to accept connections. On 24 Dec I added a systemd override, `/etc/systemd/system/wazuh-manager.service.d/override.conf`, with `TimeoutStartSec=300`. This is a hypothesis under test, not a confirmed fix. Since the change the manager has started `active` on two boots. It can be undone with `sudo systemctl revert wazuh-manager`.
+- **Half-started state.** On 23 Dec the manager showed `failed` while `authd`, `db`, `execd` and `analysisd` were still running and the lock folder was new (created that morning), so I did not delete it. This is different from the earlier stale-lock case.
+- **Disk use.** About 6 GB of the 20 GB used is one file under `/var/ossec/queue/vd_updater/tmp/contents`, the vulnerability detection feed, which Wazuh rewrites after each boot. It is not a leak and needs no cleanup.
+- After a boot, the dashboard briefly showed "no API" until the Wazuh API finished starting. A refresh a few minutes later fixed it.
 
-## 13. Commands used
+## 14. Commands used
 
 ```
 # Windows (Administrator PowerShell)
@@ -247,6 +309,6 @@ rule.id: 100010
 rule.id: 100010 and data.win.eventdata.commandLine: *net1*
 ```
 
-## 14. Not captured
+## 15. Not captured
 
-Screenshots that were not taken, and are described in words above: the 360 Total Security pop-up, the first Wazuh dashboard view (2,934 hits over 24 hours), and the manager failure output.
+Screenshots that were not taken, and are described in words above: the 360 Total Security pop-up, the first Wazuh dashboard view (2,934 hits over 24 hours), the manager failure output, the 24 Dec 360 pop-up for `SysWOW64\net1.exe`, and the Wazuh event detail for the agent's `net user` (it was read in the dashboard but not saved as an image).
