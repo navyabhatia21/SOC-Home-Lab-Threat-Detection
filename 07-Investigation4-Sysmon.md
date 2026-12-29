@@ -205,6 +205,3 @@ data.win.eventdata.targetFilename: *__PSScriptPolicyTest*
 data.win.system.providerName: "Microsoft-Windows-Sysmon" and data.win.eventdata.commandLine: *net.exe*
 ```
 
-## 11. Not captured
-
-The Wazuh version of my own `net user` (Section 7), the full text of the level 9 rule 92205 alert before I corrected my reading of it, and the Windows 11 built-in Sysmon check beyond the `Get-Service` result.
