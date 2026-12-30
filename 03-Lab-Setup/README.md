@@ -509,6 +509,290 @@ Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Sysmon/Operational'; 
 | `Where-Object { ... -like '*text*' }` | Keeps events whose text contains that word. |
 | `Select-Object TimeCreated` | Shows only the time of each match. |
 
+## 14. Sysmon and agent configuration (Windows, PowerShell as Administrator)
+
+### `PS> Get-Service -Name Sysmon*`
+| Part | Meaning |
+|---|---|
+| `Get-Service` | Lists Windows services (background programs). |
+| `-Name` | The next word is the name to look for. |
+| `Sysmon*` | The `*` is a wildcard for "anything after", so it matches `Sysmon` and `Sysmon64`. |
+
+Prints nothing when no Sysmon service exists. Used before installing, because the built-in Sysmon in Windows 11 cannot run next to the standalone version.
+
+### `PS> .\Sysmon64.exe -accepteula -i .\sysmonconfig-export.xml`
+| Part | Meaning |
+|---|---|
+| `.\` | "In the current folder". PowerShell will not run a program from the folder you are in unless you say so. |
+| `Sysmon64.exe` | The 64-bit Sysmon program. |
+| `-accepteula` | Accepts Microsoft's licence agreement. |
+| `-i` | Install as a service and load the driver. |
+| `.\sysmonconfig-export.xml` | The configuration file that says what to record. |
+
+Undo with `.\Sysmon64.exe -u` (`-u` = uninstall).
+
+### `PS> Get-WinEvent -LogName "Microsoft-Windows-Sysmon/Operational" -MaxEvents 3`
+| Part | Meaning |
+|---|---|
+| `Get-WinEvent` | Reads Windows event logs. |
+| `-LogName` | Which log to read: Sysmon's own. |
+| `-MaxEvents 3` | Show only the newest 3 events. |
+
+### `PS> Copy-Item "<original>" "<copy>"`
+Copies a file (original first, copy second). Used to back up `ossec.conf` before editing it. Putting the backup over the original with `-Force` is the restore, and should only be done if the agent will not start.
+
+### `PS> dir "C:\Program Files (x86)\ossec-agent\ossec.conf*"`
+| Part | Meaning |
+|---|---|
+| `dir` | Lists files. |
+| the quoted path | In quotes because it contains spaces. |
+| `*` | Wildcard: matches `ossec.conf` and any backups. |
+
+Comparing the `Length` column shows whether a file was changed.
+
+### `PS> Restart-Service -Name WazuhSvc`
+Stops a Windows service and starts it again, so the agent re-reads its settings. `WazuhSvc` is the agent's service name. It can also restart the agent's security scan.
+
+### The agent setting that reads the Sysmon log
+```xml
+<localfile>
+  <location>Microsoft-Windows-Sysmon/Operational</location>
+  <log_format>eventchannel</log_format>
+</localfile>
+```
+| Part | Meaning |
+|---|---|
+| `<localfile>` | "Read this log source". |
+| `<location>` | Which log: Sysmon's. |
+| `<log_format>eventchannel</log_format>` | It is a Windows event log, not a text file. |
+
+Placed above `</ossec_config>` in `ossec.conf`, edited in Notepad opened as Administrator.
+
+### Reading Sysmon events from PowerShell
+```
+Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Sysmon/Operational'; Id=11; StartTime=(Get-Date).AddHours(-3)} | Where-Object { $_.Message -like '*PSScriptPolicyTest*' } | Select-Object TimeCreated
+```
+| Part | Meaning |
+|---|---|
+| `-FilterHashtable @{...}` | Filters as pairs of names and values. |
+| `Id=11` | Sysmon event 11 (file created). Event 1 is process created and 22 is a DNS query. |
+| `StartTime=(Get-Date).AddHours(-3)` | Only the last 3 hours. |
+| `Where-Object { ... -like '*text*' }` | Keeps events whose text contains that word. |
+| `Select-Object TimeCreated` | Shows only the time of each match. |
+
+## 14. Sysmon and agent configuration (Windows, PowerShell as Administrator)
+
+### `PS> Get-Service -Name Sysmon*`
+| Part | Meaning |
+|---|---|
+| `Get-Service` | Lists Windows services (background programs). |
+| `-Name` | The next word is the name to look for. |
+| `Sysmon*` | The `*` is a wildcard for "anything after", so it matches `Sysmon` and `Sysmon64`. |
+
+Prints nothing when no Sysmon service exists. Used before installing, because the built-in Sysmon in Windows 11 cannot run next to the standalone version.
+
+### `PS> .\Sysmon64.exe -accepteula -i .\sysmonconfig-export.xml`
+| Part | Meaning |
+|---|---|
+| `.\` | "In the current folder". PowerShell will not run a program from the folder you are in unless you say so. |
+| `Sysmon64.exe` | The 64-bit Sysmon program. |
+| `-accepteula` | Accepts Microsoft's licence agreement. |
+| `-i` | Install as a service and load the driver. |
+| `.\sysmonconfig-export.xml` | The configuration file that says what to record. |
+
+Undo with `.\Sysmon64.exe -u` (`-u` = uninstall).
+
+### `PS> Get-WinEvent -LogName "Microsoft-Windows-Sysmon/Operational" -MaxEvents 3`
+| Part | Meaning |
+|---|---|
+| `Get-WinEvent` | Reads Windows event logs. |
+| `-LogName` | Which log to read: Sysmon's own. |
+| `-MaxEvents 3` | Show only the newest 3 events. |
+
+### `PS> Copy-Item "<original>" "<copy>"`
+Copies a file (original first, copy second). Used to back up `ossec.conf` before editing it. Putting the backup over the original with `-Force` is the restore, and should only be done if the agent will not start.
+
+### `PS> dir "C:\Program Files (x86)\ossec-agent\ossec.conf*"`
+| Part | Meaning |
+|---|---|
+| `dir` | Lists files. |
+| the quoted path | In quotes because it contains spaces. |
+| `*` | Wildcard: matches `ossec.conf` and any backups. |
+
+Comparing the `Length` column shows whether a file was changed.
+
+### `PS> Restart-Service -Name WazuhSvc`
+Stops a Windows service and starts it again, so the agent re-reads its settings. `WazuhSvc` is the agent's service name. It can also restart the agent's security scan.
+
+### The agent setting that reads the Sysmon log
+```xml
+<localfile>
+  <location>Microsoft-Windows-Sysmon/Operational</location>
+  <log_format>eventchannel</log_format>
+</localfile>
+```
+| Part | Meaning |
+|---|---|
+| `<localfile>` | "Read this log source". |
+| `<location>` | Which log: Sysmon's. |
+| `<log_format>eventchannel</log_format>` | It is a Windows event log, not a text file. |
+
+Placed above `</ossec_config>` in `ossec.conf`, edited in Notepad opened as Administrator.
+
+### Reading Sysmon events from PowerShell
+```
+Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Sysmon/Operational'; Id=11; StartTime=(Get-Date).AddHours(-3)} | Where-Object { $_.Message -like '*PSScriptPolicyTest*' } | Select-Object TimeCreated
+```
+| Part | Meaning |
+|---|---|
+| `-FilterHashtable @{...}` | Filters as pairs of names and values. |
+| `Id=11` | Sysmon event 11 (file created). Event 1 is process created and 22 is a DNS query. |
+| `StartTime=(Get-Date).AddHours(-3)` | Only the last 3 hours. |
+| `Where-Object { ... -like '*text*' }` | Keeps events whose text contains that word. |
+| `Select-Object TimeCreated` | Shows only the time of each match. |
+
+## 14. Sysmon and agent configuration (Windows, PowerShell as Administrator)
+
+### `PS> Get-Service -Name Sysmon*`
+| Part | Meaning |
+|---|---|
+| `Get-Service` | Lists Windows services (background programs). |
+| `-Name` | The next word is the name to look for. |
+| `Sysmon*` | The `*` is a wildcard for "anything after", so it matches `Sysmon` and `Sysmon64`. |
+
+Prints nothing when no Sysmon service exists. Used before installing, because the built-in Sysmon in Windows 11 cannot run next to the standalone version.
+
+### `PS> .\Sysmon64.exe -accepteula -i .\sysmonconfig-export.xml`
+| Part | Meaning |
+|---|---|
+| `.\` | "In the current folder". PowerShell will not run a program from the folder you are in unless you say so. |
+| `Sysmon64.exe` | The 64-bit Sysmon program. |
+| `-accepteula` | Accepts Microsoft's licence agreement. |
+| `-i` | Install as a service and load the driver. |
+| `.\sysmonconfig-export.xml` | The configuration file that says what to record. |
+
+Undo with `.\Sysmon64.exe -u` (`-u` = uninstall).
+
+### `PS> Get-WinEvent -LogName "Microsoft-Windows-Sysmon/Operational" -MaxEvents 3`
+| Part | Meaning |
+|---|---|
+| `Get-WinEvent` | Reads Windows event logs. |
+| `-LogName` | Which log to read: Sysmon's own. |
+| `-MaxEvents 3` | Show only the newest 3 events. |
+
+### `PS> Copy-Item "<original>" "<copy>"`
+Copies a file (original first, copy second). Used to back up `ossec.conf` before editing it. Putting the backup over the original with `-Force` is the restore, and should only be done if the agent will not start.
+
+### `PS> dir "C:\Program Files (x86)\ossec-agent\ossec.conf*"`
+| Part | Meaning |
+|---|---|
+| `dir` | Lists files. |
+| the quoted path | In quotes because it contains spaces. |
+| `*` | Wildcard: matches `ossec.conf` and any backups. |
+
+Comparing the `Length` column shows whether a file was changed.
+
+### `PS> Restart-Service -Name WazuhSvc`
+Stops a Windows service and starts it again, so the agent re-reads its settings. `WazuhSvc` is the agent's service name. It can also restart the agent's security scan.
+
+### The agent setting that reads the Sysmon log
+```xml
+<localfile>
+  <location>Microsoft-Windows-Sysmon/Operational</location>
+  <log_format>eventchannel</log_format>
+</localfile>
+```
+| Part | Meaning |
+|---|---|
+| `<localfile>` | "Read this log source". |
+| `<location>` | Which log: Sysmon's. |
+| `<log_format>eventchannel</log_format>` | It is a Windows event log, not a text file. |
+
+Placed above `</ossec_config>` in `ossec.conf`, edited in Notepad opened as Administrator.
+
+### Reading Sysmon events from PowerShell
+```
+Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Sysmon/Operational'; Id=11; StartTime=(Get-Date).AddHours(-3)} | Where-Object { $_.Message -like '*PSScriptPolicyTest*' } | Select-Object TimeCreated
+```
+| Part | Meaning |
+|---|---|
+| `-FilterHashtable @{...}` | Filters as pairs of names and values. |
+| `Id=11` | Sysmon event 11 (file created). Event 1 is process created and 22 is a DNS query. |
+| `StartTime=(Get-Date).AddHours(-3)` | Only the last 3 hours. |
+| `Where-Object { ... -like '*text*' }` | Keeps events whose text contains that word. |
+| `Select-Object TimeCreated` | Shows only the time of each match. |
+
+## 14. Sysmon and agent configuration (Windows, PowerShell as Administrator)
+
+### `PS> Get-Service -Name Sysmon*`
+| Part | Meaning |
+|---|---|
+| `Get-Service` | Lists Windows services (background programs). |
+| `-Name` | The next word is the name to look for. |
+| `Sysmon*` | The `*` is a wildcard for "anything after", so it matches `Sysmon` and `Sysmon64`. |
+
+Prints nothing when no Sysmon service exists. Used before installing, because the built-in Sysmon in Windows 11 cannot run next to the standalone version.
+
+### `PS> .\Sysmon64.exe -accepteula -i .\sysmonconfig-export.xml`
+| Part | Meaning |
+|---|---|
+| `.\` | "In the current folder". PowerShell will not run a program from the folder you are in unless you say so. |
+| `Sysmon64.exe` | The 64-bit Sysmon program. |
+| `-accepteula` | Accepts Microsoft's licence agreement. |
+| `-i` | Install as a service and load the driver. |
+| `.\sysmonconfig-export.xml` | The configuration file that says what to record. |
+
+Undo with `.\Sysmon64.exe -u` (`-u` = uninstall).
+
+### `PS> Get-WinEvent -LogName "Microsoft-Windows-Sysmon/Operational" -MaxEvents 3`
+| Part | Meaning |
+|---|---|
+| `Get-WinEvent` | Reads Windows event logs. |
+| `-LogName` | Which log to read: Sysmon's own. |
+| `-MaxEvents 3` | Show only the newest 3 events. |
+
+### `PS> Copy-Item "<original>" "<copy>"`
+Copies a file (original first, copy second). Used to back up `ossec.conf` before editing it. Putting the backup over the original with `-Force` is the restore, and should only be done if the agent will not start.
+
+### `PS> dir "C:\Program Files (x86)\ossec-agent\ossec.conf*"`
+| Part | Meaning |
+|---|---|
+| `dir` | Lists files. |
+| the quoted path | In quotes because it contains spaces. |
+| `*` | Wildcard: matches `ossec.conf` and any backups. |
+
+Comparing the `Length` column shows whether a file was changed.
+
+### `PS> Restart-Service -Name WazuhSvc`
+Stops a Windows service and starts it again, so the agent re-reads its settings. `WazuhSvc` is the agent's service name. It can also restart the agent's security scan.
+
+### The agent setting that reads the Sysmon log
+```xml
+<localfile>
+  <location>Microsoft-Windows-Sysmon/Operational</location>
+  <log_format>eventchannel</log_format>
+</localfile>
+```
+| Part | Meaning |
+|---|---|
+| `<localfile>` | "Read this log source". |
+| `<location>` | Which log: Sysmon's. |
+| `<log_format>eventchannel</log_format>` | It is a Windows event log, not a text file. |
+
+Placed above `</ossec_config>` in `ossec.conf`, edited in Notepad opened as Administrator.
+
+### Reading Sysmon events from PowerShell
+```
+Get-WinEvent -FilterHashtable @{LogName='Microsoft-Windows-Sysmon/Operational'; Id=11; StartTime=(Get-Date).AddHours(-3)} | Where-Object { $_.Message -like '*PSScriptPolicyTest*' } | Select-Object TimeCreated
+```
+| Part | Meaning |
+|---|---|
+| `-FilterHashtable @{...}` | Filters as pairs of names and values. |
+| `Id=11` | Sysmon event 11 (file created). Event 1 is process created and 22 is a DNS query. |
+| `StartTime=(Get-Date).AddHours(-3)` | Only the last 3 hours. |
+| `Where-Object { ... -like '*text*' }` | Keeps events whose text contains that word. |
+| `Select-Object TimeCreated` | Shows only the time of each match. |
+
 ### Wazuh searches for Sysmon
 | Search | Finds |
 |---|---|
