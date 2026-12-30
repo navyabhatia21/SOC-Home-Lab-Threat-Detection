@@ -36,6 +36,7 @@ Browser                 --- HTTPS ------>  192.168.56.10 (Host-Only network)
 | 1 | Failed logons and brute-force detection | Rule 60122 (level 5), then rule 60204 "Multiple Windows Logon Failures" (level 10) | T1110 Brute Force (Credential Access) | [Investigation 1](04-Investigation1-BruteForce.md) |
 | 2 | File integrity monitoring | Rule 554 added (level 5), 550 modified (level 7), 553 deleted (level 7) | T1565.001, T1070.004, T1485 | [Investigation 2](05-Investigation2-FileIntegrityMonitoring.md) |
 | 3 | Suspicious process activity (`net user`) | Rule 67027 (level 3, no MITRE tag) found as a detection gap, then custom rule 100010 (level 8) | T1087.001 Account Discovery: Local Account (Discovery) | [Investigation 3](06-Investigation3-SuspiciousProcess.md) |
+| 4 | Sysmon on the Windows endpoint | Wazuh's built-in Sysmon rules 92213 (level 15) and 92205 (level 9) fired on a PowerShell script-policy test file. Traced to the Wazuh agent's own security scan running as SYSTEM | T1105 Ingress Tool Transfer (as mapped by Wazuh) | [Investigation 4](07-Investigation4-Sysmon.md) |
 
 ### Highlight: closing a detection gap (Investigation 3)
 
