@@ -66,7 +66,10 @@ Setup steps, networking, the commands I used and what each part means are in [03
 - Configuring real-time file integrity monitoring on the Wazuh agent
 - Enabling Windows process auditing and command-line logging, then checking that Wazuh matches Event Viewer field by field
 - Following a process chain using parent process IDs and logon IDs (powershell.exe, net.exe, net1.exe)
-- Writing and testing a custom Wazuh rule with a MITRE mapping, with a backup and a snapshot first
+- Writing and testing custom Wazuh rules with a MITRE mapping, with a backup and a snapshot first
+- Tuning a rule after it alerted on the Wazuh agent's own scan, and being clear about what the evidence does and does not prove
+- Installing Sysmon, checking its signature, and sending its log to Wazuh through the agent configuration
+- Investigating alerts from Wazuh's built-in Sysmon rules by checking the account, the program and what started it
 - Searching events in the dashboard with DQL and telling my own test activity apart from other matches
 - Troubleshooting service failures with systemd and journal logs, and documenting what I did not manage to explain
 
@@ -74,8 +77,9 @@ Setup steps, networking, the commands I used and what each part means are in [03
 
 | Issue | What I found | Status |
 |---|---|---|
-| Wazuh manager sometimes fails to start (`start operation timed out`) | systemd waits 45 seconds, and a normal start takes about 39 seconds, so there is little margin. The indexer takes about 2 minutes to become ready and the manager does not wait for it. A stale lock folder (`/var/ossec/var/start-script-lock`) also blocked a start once, and removing it fixed it. | Raised the limit to 5 minutes with a systemd override. Under test, not yet confirmed as the cause. |
+| Wazuh manager sometimes fails to start (`start operation timed out`) | systemd waited 45 seconds and a normal start took about 39 seconds, so there was little margin. The indexer takes about 2 minutes to become ready and the manager does not wait for it. A stale lock folder (`/var/ossec/var/start-script-lock`) also blocked a start once, and removing it fixed it. | Raised the limit to 5 minutes with a systemd override. Under test, not confirmed as the cause. |
 | Fewer 4625 events in Windows than logon attempts when the same username was repeated | Not tested | Open |
-| Each custom-rule alert appears twice in the dashboard | `rule.firedtimes` and the Windows record number suggest one detection stored twice | Cause not determined |
+| Each custom-rule alert sometimes appears twice in the dashboard | `rule.firedtimes` and the Windows record number suggest one detection stored twice | Cause not determined |
 | About 6 GB of disk used by one file in `/var/ossec/queue/vd_updater/tmp` | Wazuh's vulnerability feed, rewritten after each boot. It is not a leak. | Understood, no action needed |
-| 360 Total Security blocks or closes PowerShell on `net.exe` | False positive from the endpoint tool | Allowed
+| 360 Total Security blocks or closes PowerShell on `net.exe` | False positive from the endpoint tool | Allowed once per case |
+| Wazuh's Sysmon rules raise level 15 and level 9 alerts on a PowerShell script-policy test file | Traced to the Wazuh agent's own scan running as SYSTEM for the level 9 alerts. The level 15 alert that ran as my own account is not explained. | Not tuned yet |
