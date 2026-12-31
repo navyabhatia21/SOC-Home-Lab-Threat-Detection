@@ -49,17 +49,16 @@ Windows SMB (file sharing) was already listening on TCP port 445. ICMP (ping) fr
 
 SMB1 was **not** enabled. SMB2 was already enabled on Windows. I checked the existing SMB configuration and firewall rules before adding the new one.
 
-![Windows HostOnly adapter configuration](../05-Screenshots/Investigation5/06-Windows-HostOnly-Adapter-Configuration.png)
-![Windows Host-Only configuration detail](../05-Screenshots/Investigation5/07-Windows-hostonly-configuration.png)
-![Windows SMB configuration](../05-Screenshots/Investigation5/04-Windows-SMB-Configuration.png)
-![PowerShell commands used for SMB and firewall configuration](../05-Screenshots/Investigation5/05-powershell-commands.png)
+![Windows HostOnly adapter configuration](05-Screenshots/Investigation5/06-Windows-HostOnly-Adapter-Configuration.png)
+![Windows SMB configuration](05-Screenshots/Investigation5/04-Windows-SMB-Configuration.png)
+![PowerShell commands used for SMB and firewall configuration](05-Screenshots/Investigation5/05-powershell-commands.png)
 
 ### Preparing the test account and auditing
 
 A local Windows test account (`SOC-Lab-Test`) was created for this investigation rather than using a real account. Logon audit policy was confirmed enabled so failed logons would be recorded in the Security log.
 
-![Windows local test accounts](../05-Screenshots/Investigation5/11-Windows-Local-Test-Accounts.png)
-![Windows logon audit policy](../05-Screenshots/Investigation5/12-Windows-Logon-Audit-Policy.png)
+![Windows local test accounts](05-Screenshots/Investigation5/11-Windows-Local-Test-Accounts.png)
+![Windows logon audit policy](05-Screenshots/Investigation5/12-Windows-Logon-Audit-Policy.png)
 
 ### Confirming SMB was reachable before the test
 
