@@ -30,10 +30,9 @@ VirtualBox Host-Only networking was configured so Kali and the Windows host coul
 
 All other adapters on Kali and the Windows-facing side were disabled, so there is no route from Kali to the internet or to anything outside this private network.
 
-![VirtualBox VM states](../05-Screenshots/Investigation5/01-VirtualBox-VMs.png)
-![Kali IP addresses](../05-Screenshots/Investigation5/02-Kali-IP-Addresses.png)
-![Windows to Kali connectivity check](../05-Screenshots/Investigation5/03-windows-to-kali-connectivity.png)
-
+![VirtualBox VM states](05-Screenshots/Investigation5/01-VirtualBox-VMs.png)
+![Kali IP addresses](05-Screenshots/Investigation5/02-Kali-IP-Addresses.png)
+![Windows to Kali connectivity check](05-Screenshots/Investigation5/03-windows-to-kali-connectivity.png)
 ### Network and SMB configuration on Windows
 
 Windows SMB (file sharing) was already listening on TCP port 445. ICMP (ping) from Kali to Windows failed, which is normal: Windows Firewall blocks ping by default even when other services are reachable. To let the one test connection through, I added a narrow inbound Windows Firewall rule rather than disabling the firewall or opening the port broadly:
