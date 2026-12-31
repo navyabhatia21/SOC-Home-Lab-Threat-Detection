@@ -64,8 +64,8 @@ A local Windows test account (`SOC-Lab-Test`) was created for this investigation
 
 Before the authentication test, I confirmed the SMB service itself was visible from Kali, and checked anonymous access was not possible (so the failure in Section 3 is a genuine authentication failure, not a configuration gap):
 
-![SMB service identification from Kali](../05-Screenshots/Investigation5/09-SMB-Service-Identification.png)
-![SMB anonymous access denied](../05-Screenshots/Investigation5/10-SMB-Anonymous-Access-Denied.png)
+![SMB service identification from Kali](05-Screenshots/Investigation5/09-SMB-Service-Identification.png)
+![SMB anonymous access denied](05-Screenshots/Investigation5/10-SMB-Anonymous-Access-Denied.png)
 
 ## 3. The test
 
@@ -90,8 +90,8 @@ NT_STATUS_LOGON_FAILURE
 
 No working password was found, and none was sought. This was a single controlled incorrect-password attempt, not a password-list attack and not a search for a valid credential.
 
-![Kali to Windows SMB connection attempt](../05-Screenshots/Investigation5/08-Kali-to-Windows-SMB-Connection.png)
-![Failed login attempt](../05-Screenshots/Investigation5/13-failed-login-attempt.png)
+![Kali to Windows SMB connection attempt](05-Screenshots/Investigation5/08-Kali-to-Windows-SMB-Connection.png)
+![Failed login attempt](05-Screenshots/Investigation5/13-failed-login-attempt.png)
 
 ## 4. Evidence in Windows Event Viewer
 
@@ -109,8 +109,8 @@ Windows logged **Event ID 4625** ("An account failed to log on") for the attempt
 
 Logon Type 3 confirms this was a network logon, consistent with the SMB connection attempt, and the source address confirms it came from Kali, not from the Windows machine itself.
 
-![Event Viewer Security log](../05-Screenshots/Investigation5/14-eventvwr-securitylog.png)
-![Windows SMB failed logon, Event 4625 detail](../05-Screenshots/Investigation5/15-Windows-SMB-Failed-Logon-4625.png)
+![Event Viewer Security log](05-Screenshots/Investigation5/14-eventvwr-securitylog.png)
+![Windows SMB failed logon, Event 4625 detail](05-Screenshots/Investigation5/15-Windows-SMB-Failed-Logon-4625.png)
 
 ### The repeated-username / undercounting question
 
@@ -128,9 +128,9 @@ Wazuh detected the event and raised an alert:
 | Agent | navya21 |
 | `rule.firedtimes` shown | 3 |
 
-![Wazuh hits for the logon failure](../05-Screenshots/Investigation5/16-Wazuh-Hits.png)
-![Wazuh alert detail](../05-Screenshots/Investigation5/17-Wazuh-Details.png)
-![Wazuh rule ID for the logon event](../05-Screenshots/Investigation5/18-Wazuh-Logon-RuleID.png)
+![Wazuh hits for the logon failure](05-Screenshots/Investigation5/16-Wazuh-Hits.png)
+![Wazuh alert detail](05-Screenshots/Investigation5/17-Wazuh-Details.png)
+![Wazuh rule ID for the logon event](05-Screenshots/Investigation5/18-Wazuh-Logon-RuleID.png)
 
 ### Discrepancy: one attempt, three fired events
 
