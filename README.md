@@ -56,8 +56,8 @@ Setup steps, networking, the commands I used and what each part means are in [03
 - [x] Investigation 2: file integrity monitoring
 - [x] Investigation 3: suspicious process activity and a custom detection rule
 - [x] Windows Security event log monitoring (4625 logons, 4688 process creation)
-- [x] Investigation 4: Sysmon installed and its events read by Wazuh, built-in Sysmon alerts traced to the agent's own scan
-- [ ] Kali Linux attacker VM for a real source IP (planned)
+- [x] Investigation 4: Sysmon installed and its events read by Wazuh
+- [x] Kali Linux attacker VM for a real source IP
 
 ## What I practised
 
